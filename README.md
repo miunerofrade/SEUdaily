@@ -312,7 +312,7 @@ seudaily import-data /path/to/old/SEUdaily
 | --- | --- | --- |
 | [course-lookup](.agent/skills/course-lookup/SKILL.md) | `resolve-course` | 查上周某门课的回放，按班级和节次列出 |
 | [course-slides](.agent/skills/course-slides/SKILL.md) | `capture-course-materials` | 生成带时间定位的课件，对照官方字幕 |
-| [course-audio](.agent/skills/course-audio/SKILL.md) | `capture-course-audio` | 从某一节的第 2 分钟开始截取 30 秒录音 |
+| [course-audio](.agent/skills/course-audio/SKILL.md) | `capture-course-audio` | 核对某一节从 02:00 开始的 30 秒讲解并标注来源 |
 
 使用已有校园登录和当前账号可访问的课程。先确认教学班，再按日期和当天完整节次定位。跨班比较要核对实际讲授主题。没有官方字幕时，可以按投屏定位候选时间，再用短录音核实。保留采样时刻和来源，区分画面、口述与推断。
 
@@ -323,10 +323,27 @@ seudaily import-data /path/to/old/SEUdaily
 {"action":"list-course-sessions","payload":{"courseName":"示例课程","teacherName":"示例教师"}}
 {"action":"find-course-session","payload":{"courseName":"示例课程","teacherName":"示例教师","courseDate":"2030-01-01","weeklyPeriods":[1,2]}}
 {"action":"capture-course-session","payload":{"courseName":"示例课程","teacherName":"示例教师","courseDate":"2030-01-01","weeklyPeriods":[1,2],"needSubtitle":true,"needPpt":true,"keepMedia":false}}
-{"action":"capture-course-audio","payload":{"courseId":42,"startSec":120,"durationSec":30}}
+{"action":"capture-course-audio","payload":{"courseId":42,"startSec":120,"durationSec":30,"output":"official"}}
 ```
 
-音频使用定位结果中 `session.lessons` 对应节次的 `courseId`，不要传教学班的 `teclId`。每节从零秒起算，单次时长为 1 到 300 整秒。优先使用投屏的音轨，无音轨时尝试其他视角。结果保存在 `exports/audio/`，格式为 16 kHz 单声道 WAV，接近结尾时以返回的 `durationSec` 为准。工具不转写也不上传录音。核对完毕只清理本次生成且无需保留的文件，勿提交课程内容、签名地址或登录信息。
+### 如何选择课堂讲解的核对方式
+
+[course-audio](.agent/skills/course-audio/SKILL.md) 先查指定时段的官方字幕。缺少字幕且用户尚未指定方式时，助手会根据可用工具推荐方案并询问。只看大意可以先对照课件。需要核实原话时，可选支持音频的模型直接听取、使用已配置的本地识别、授权云端转写，或导出短片段自行回听。无需为了使用技能安装 Whisper。云端转写需要单独的服务和授权，不属于下方的自动回退路径。
+
+`capture-course-audio` 支持四种 `output`。文字结果在 `data.transcript` 中，按整节回放时间标记起止，`data.source` 区分官方字幕和本地转写。先取 30 到 60 秒，长文本被截断时分段读取。
+
+| output | 行为 |
+| --- | --- |
+| `text` | 优先返回时间相交的完整官方字幕。区间内没有有效字幕时尝试本地识别 |
+| `official` | 只读取官方字幕，不下载音频 |
+| `local` | 跳过字幕，直接用本地 Whisper 复核片段，适合字幕只有部分覆盖时 |
+| `wav` | 导出音频文件，兼容省略 output 的旧请求 |
+
+本地识别需要媒体依赖、PATH 中的 [whisper-cli](https://github.com/ggml-org/whisper.cpp) 和多语种模型文件。将 `SEUDAILY_WHISPER_MODEL` 设为本机模型的绝对路径，例如 `/path/to/ggml-small.bin`，重启应用。直接使用 Python CLI 时请在进程环境中设置此变量。无需给聊天模型配置音频输入。未配置本地识别时仍可读官方字幕。
+
+文字模式不会自动下载模型或将音频发送到云端 ASR。临时 WAV 和识别 JSON 在成功、取消或失败后自动清理。返回的文字会进入当前模型上下文，使用远程模型时也会发送给该模型。自动转写可能误识别数字、术语和否定词，引用时注明来源。
+
+音频使用定位结果中 `session.lessons` 对应节次的 `courseId`，不要传教学班的 `teclId`。每节从零秒起算，单次时长为 1 到 300 整秒。优先使用投屏的音轨，无音轨时尝试其他视角。WAV 模式的结果保存在 `exports/audio/`，格式为 16 kHz 单声道 WAV，接近结尾时以返回的 `durationSec` 为准。核对完毕只清理本次生成且无需保留的文件，勿提交课程内容、签名地址或登录信息。
 
 ### 课件抽帧与时间定位
 

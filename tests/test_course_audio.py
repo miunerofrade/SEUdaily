@@ -73,3 +73,89 @@ def test_clip_uses_partial_requests_and_respects_boundaries(tmp_path, monkeypatc
     with pytest.raises(ValueError):
         clip_audio(views, tmp_path, 42, 20, 1)
     assert list(tmp_path.iterdir()) == [path]
+
+
+def test_text_window_returns_only_overlaps_without_playback(tmp_path, monkeypatch):
+    from seudaily.cli import dispatch
+
+    api = MagicMock()
+    monkeypatch.setattr(CourseService, "_http", lambda self: api)
+    client = api.__enter__.return_value
+    client.subtitle.return_value = {"data": {"afterAssemblyList": [
+        {"bg": 0, "ed": 1000, "res": "before"},
+        {"bg": 1900, "ed": 2100, "res": "last"},
+        {"bg": 950, "ed": 1250, "res": "first"},
+        {"bg": 2000, "ed": 3000, "res": "after"},
+        {"res": "unknown"},
+    ]}}
+    request = {"action": "capture-course-audio", "payload": {
+        "courseId": 42, "startSec": 1, "durationSec": 1, "output": "text",
+        "exportDir": str(tmp_path)}}
+    result = dispatch(request)
+    assert result["source"] == "official"
+    assert result["transcript"] == "[00:00.950–00:01.250] first\n[00:01.900–00:02.100] last"
+    request["payload"].update(startSec=4, output="official")
+    assert dispatch(request)["status"] == "failed"
+    client.play.assert_not_called()
+    assert not list(tmp_path.iterdir())
+
+
+def test_text_missing_local_configuration_does_not_download(tmp_path, monkeypatch):
+    service = CourseService(export_dir=tmp_path)
+    api = MagicMock()
+    monkeypatch.setattr(service, "_http", lambda: api)
+    monkeypatch.setenv("SEUDAILY_WHISPER_MODEL", "")
+    client = api.__enter__.return_value
+    client.subtitle.return_value = {"data": None}
+    result = service.capture_course_audio(42, 1, 3, "text")
+    assert result["status"] == "failed" and "whisper-cli" in result["message"]
+    client.play.assert_not_called()
+    from seudaily.course_http import CourseAPIError
+    client.subtitle.side_effect = CourseAPIError("denied", forbidden=True)
+    assert service.capture_course_audio(42, 1, 3, "text")["status"] == "permission_denied"
+    client.play.assert_not_called()
+
+
+@pytest.mark.parametrize("output,failed", [("text", False), ("local", False), ("local", True)])
+def test_local_transcript_offsets_and_cleans_up(tmp_path, monkeypatch, output, failed):
+    from pathlib import Path
+    from seudaily.asr import interval
+
+    service = CourseService(export_dir=tmp_path)
+    api = MagicMock()
+    monkeypatch.setattr(service, "_http", lambda: api)
+    client = api.__enter__.return_value
+    client.subtitle.return_value = {"data": {"afterAssemblyList": []}}
+    client.play.return_value = {"courseVodViewList": [{"url": "private"}]}
+    model = tmp_path / "test.bin"
+    model.touch()
+    monkeypatch.setenv("SEUDAILY_WHISPER_MODEL", str(model))
+    monkeypatch.setattr(interval.shutil, "which", lambda name: "whisper-cli")
+    created = []
+
+    def clip(views, folder, course_id, start, duration):
+        path = Path(folder) / "sample.wav"
+        path.touch()
+        created.append(path)
+        return path, 1.5
+
+    def process(args, **kwargs):
+        assert args[0] == "whisper-cli" and "-oj" in args
+        dest = Path(args[args.index("-of") + 1] + ".json")
+        dest.write_text('{"transcription":[{"offsets":{"from":250,"to":2000},"text":" demo "}]}')
+        proc = MagicMock()
+        proc.__enter__.return_value = proc
+        proc.poll.return_value = proc.returncode = int(failed)
+        return proc
+
+    monkeypatch.setattr(interval, "clip_audio", clip)
+    monkeypatch.setattr(interval.subprocess, "Popen", process)
+    result = service.capture_course_audio(42, 70, 2, output)
+    assert client.subtitle.call_count == int(output == "text")
+    assert not created[0].parent.exists()
+    assert "private" not in str(result)
+    if failed:
+        assert result["status"] == "failed"
+    else:
+        assert result["source"] == "local"
+        assert result["transcript"] == "[01:10.250–01:11.500] demo"

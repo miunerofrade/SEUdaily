@@ -257,11 +257,13 @@ export const resolveCourseTool = createTool({
 export const captureCourseAudioTool = createTool({
   ...pythonToolOutput,
   id: "capture-course-audio",
-  description: "截取已定位课次的一段本地 WAV。courseId 来自 session.lessons，起点相对该节回放，单位为秒。只在需要核对录音或导出音频时使用。",
+  description: "获取课次片段的带时间戳文字或 WAV。核实讲解先传 output=official。缺失时按 course-audio 技能选择方案。courseId 来自 session.lessons，起点相对该节回放，单位为秒。",
   inputSchema: z.object({
     courseId: z.number().int().positive(),
     startSec: z.number().int().nonnegative(),
     durationSec: z.number().int().min(1).max(300),
+    output: z.enum(["wav", "text", "official", "local"]).default("wav")
+      .describe("text 自动选择文字来源，official 只取字幕，local 强制本地识别，wav 导出录音"),
   }),
   execute: async (input, options) =>
     runAuthAwareTool("course", "course-materials", "capture-course-audio", input, options),

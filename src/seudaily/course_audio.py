@@ -48,10 +48,14 @@ def _write_window(video, stream, start, duration, output):
     return written
 
 
-def clip_audio(views, folder, course_id, start, duration):
+def validate_window(course_id, start, duration):
     if (any(type(i) is not int for i in (course_id, start, duration))
             or course_id <= 0 or start < 0 or not 1 <= duration <= 300):
         raise ValueError("请提供有效课次、非负起点和 1 到 300 秒的整数时长")
+
+
+def clip_audio(views, folder, course_id, start, duration):
+    validate_window(course_id, start, duration)
     folder = Path(folder)
     folder.mkdir(parents=True, exist_ok=True)
     for view in sorted(views, key=lambda v: str(v.get("viewNum")) != "5"):

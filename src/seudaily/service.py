@@ -547,12 +547,24 @@ class CourseService:
                 "capture": capture, "artifacts": artifacts, "logs": logs}
 
     @course_result
-    def capture_course_audio(self, course_id, start, duration):
-        from .course_audio import clip_audio
+    def capture_course_audio(self, course_id, start, duration, output="wav"):
+        from .course_audio import clip_audio, validate_window
         from .optional_runtime import ensure_media_dependencies
 
-        if type(course_id) is not int or course_id <= 0:
-            raise ValueError("请使用已定位的课次编号")
+        validate_window(course_id, start, duration)
+        if output not in ("wav", "text", "official", "local"):
+            raise ValueError("不支持的输出模式")
+        if output != "wav":
+            from .asr.interval import read_interval
+            try:
+                with self._http() as client:
+                    return read_interval(client, course_id, start, duration, output)
+            except (TaskCancelledError, CampusAuthError, CourseAPIError):
+                raise
+            except ImportError:
+                return {"status": "failed", "message": "请安装媒体依赖 uv sync --extra media"}
+            except Exception as error:
+                return {"status": "failed", "message": f"片段文字获取失败（{type(error).__name__}），请检查时间范围、分片和本地模型。"}
         with self._http() as client:
             views = client.play(course_id).get("courseVodViewList") or []
         if not views:

@@ -368,7 +368,7 @@ def _dispatch(request: dict[str, Any]) -> dict[str, Any]:
         )
     if action == "capture-course-audio":
         return _course_service(payload).capture_course_audio(
-            payload["courseId"], payload["startSec"], payload["durationSec"]
+            payload["courseId"], payload["startSec"], payload["durationSec"], payload.get("output", "wav")
         )
     if action == "capture-course-session":
         target = _resolve_course_target(payload, payload.get("target", payload))
