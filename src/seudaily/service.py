@@ -324,6 +324,8 @@ class CourseService:
             paths.extend(
                 [
                     self.export_dir / "subtitle" / safe_course / batch_name / f"{task_name}_transcript.txt",
+                    self.export_dir / "subtitle" / safe_course / batch_name / f"{task_name}_transcript.json",
+                    self.export_dir / "media" / safe_course / batch_name / f"{task_name}_alignment.json",
                     self.export_dir / "media" / safe_course / batch_name / f"{task_name}.mp4",
                     self.export_dir / "media" / safe_course / batch_name / f"{task_name}.m4a",
                     self.export_dir / "media" / safe_course / batch_name / f"{task_name}_PPT.pdf",
@@ -335,6 +337,8 @@ class CourseService:
                 "size": path.stat().st_size,
                 "kind": (
                     "transcript" if path.name.endswith("_transcript.txt")
+                    else "timedTranscript" if path.name.endswith("_transcript.json")
+                    else "alignment" if path.name.endswith("_alignment.json")
                     else "slides" if path.name.endswith("_PPT.pdf")
                     else "media"
                 ),
@@ -541,6 +545,31 @@ class CourseService:
         return {"status": "completed" if artifacts else "completed_without_artifact",
                 "message": self._capture_message(capture), "course": course, "session": session,
                 "capture": capture, "artifacts": artifacts, "logs": logs}
+
+    @course_result
+    def capture_course_audio(self, course_id, start, duration):
+        from .course_audio import clip_audio
+        from .optional_runtime import ensure_media_dependencies
+
+        if type(course_id) is not int or course_id <= 0:
+            raise ValueError("请使用已定位的课次编号")
+        with self._http() as client:
+            views = client.play(course_id).get("courseVodViewList") or []
+        if not views:
+            return {"status": "failed", "message": "该课次暂无回放。"}
+        try:
+            ensure_media_dependencies()
+            path, seconds = clip_audio(views, self.export_dir / "audio", course_id, start, duration)
+        except TaskCancelledError:
+            raise
+        except ImportError:
+            return {"status": "failed", "message": "请安装媒体依赖 uv sync --extra media"}
+        except Exception as error:
+            # Provider and decoder exceptions may contain signed URLs.
+            return {"status": "failed", "message": f"音频截取失败（{type(error).__name__}），请检查音轨、时间范围和分片支持。"}
+        return {"status": "completed", "courseId": course_id, "startSec": start,
+                "durationSec": seconds, "artifacts": [{"kind": "media", "path": str(path.resolve()),
+                                                     "size": path.stat().st_size}]}
 
     @course_result
     def capture_course_session(self, *, course_name, teacher_name, weekly_periods, course_date=None,

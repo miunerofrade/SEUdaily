@@ -498,7 +498,7 @@ def test_ppt_build_is_atomic_and_always_cleans_slices(fake_ppt_modules, tmp_path
     cv.CAP_PROP_POS_FRAMES = 5
     cv.COLOR_BGR2GRAY = 6
     cv.cvtColor = lambda *_args: object()
-    cv.GaussianBlur = lambda *_args: object()
+    cv.GaussianBlur = lambda *_args: SimpleNamespace(max=lambda: 255)
     encoded = SimpleNamespace(tofile=lambda name: Path(name).write_bytes(b"image"))
     cv.imencode = lambda *_args: (True, encoded)
     cap.isOpened.return_value = True
@@ -509,6 +509,8 @@ def test_ppt_build_is_atomic_and_always_cleans_slices(fake_ppt_modules, tmp_path
         if cancel_during_pdf:
             event.set()
     monkeypatch.setattr(module.img2pdf, "convert", convert)
+    monkeypatch.setattr(module.PPTExtractor, "_write_timestamps",
+                        lambda self, src, dst, times: src.replace(dst))
     output = tmp_path / "test_PPT.pdf"
     output.write_bytes(b"previous PDF")
     extractor = module.PPTExtractor("fake", str(tmp_path), "test", interval_sec=0.001)

@@ -51,16 +51,36 @@ def sanitize_filename(name):
     cleaned = re.sub(r'\s+', ' ', cleaned).strip()
     return cleaned
 
-def process_official_json(json_data: dict, task_dir: Path, task_name: str):
+def official_segments(data):
+    segments = []
+    for row in data.get("afterAssemblyList") or []:
+        text = str(row.get("res") or "").strip()
+        if not text:
+            continue
+        try:
+            start, end = int(row["bg"]), int(row["ed"])
+            if not 0 <= start < end:
+                raise ValueError
+        except (KeyError, TypeError, ValueError, OverflowError):
+            start = end = None
+        segments.append({"startMs": start, "endMs": end, "text": text})
+    return segments
+
+
+def process_official_json(json_data: dict, task_dir: Path, task_name: str, *, course_id=None, write_text=True):
     txt_path = task_dir / f"{task_name}_transcript.txt"
     data_dict = json_data.get("data")
     if not data_dict: raise ValueError("JSON 中未找到 'data' 字段")
     assembly_list = data_dict.get("afterAssemblyList", [])
     if not assembly_list: raise ValueError("字幕列表为空")
-    full_text = [item.get("res", "").strip() for item in assembly_list if item.get("res", "").strip()]
+    segments = official_segments(data_dict)
+    full_text = [item["text"] for item in segments]
     if not full_text:
         raise ValueError("字幕文本为空")
-    _write_text_atomic(txt_path, "\n\n".join(full_text))
+    if write_text:
+        _write_text_atomic(txt_path, "\n\n".join(full_text))
+    timed = {"courseId": course_id, "source": "official", "segments": segments}
+    _write_text_atomic(txt_path.with_suffix(".json"), json.dumps(timed, ensure_ascii=False, indent=2))
     return str(txt_path)
 
 def fetch_dates_only(page):

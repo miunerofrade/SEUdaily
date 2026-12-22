@@ -3,3 +3,5 @@
 img2pdf
 numpy
 opencv-python
+av>=16
+pikepdf>=9

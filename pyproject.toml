@@ -22,11 +22,15 @@ documents = [
 summary = ["openai>=2.30.0"]
 asr = ["dashscope>=1.25.15"]
 ppt = [
+    "av>=16",
+    "pikepdf>=9",
     "img2pdf>=0.6.3",
     "numpy>=2.4.3",
     "opencv-python>=4.13.0.92",
 ]
 media = [
+    "av>=16",
+    "pikepdf>=9",
     "img2pdf>=0.6.3",
     "numpy>=2.4.3",
     "opencv-python>=4.13.0.92",

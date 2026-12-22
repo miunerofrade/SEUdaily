@@ -304,6 +304,46 @@ seudaily import-data /path/to/old/SEUdaily
 
 通用浏览器工具按需安装浏览器服务；校园业务只有实际进入浏览器登录或页面兜底时才安装 Python Playwright。两端版本一致，共享浏览器引擎缓存。Windows 默认使用已有 Edge，macOS 使用 Playwright WebKit，Linux 使用 Playwright Firefox。Linux 浏览器所需系统库按安装提示准备；媒体处理使用系统 FFmpeg。
 
+### 云课堂工具和 Skills
+
+在 SEUdaily 的 Skill 菜单里按任务选择。三个技能可以独立使用，构建时随应用分发。
+
+| Skill | 工具 | 典型请求 |
+| --- | --- | --- |
+| [course-lookup](.agent/skills/course-lookup/SKILL.md) | `resolve-course` | 查上周某门课的回放，按班级和节次列出 |
+| [course-slides](.agent/skills/course-slides/SKILL.md) | `capture-course-materials` | 生成带时间定位的课件，对照官方字幕 |
+| [course-audio](.agent/skills/course-audio/SKILL.md) | `capture-course-audio` | 从某一节的第 2 分钟开始截取 30 秒录音 |
+
+使用已有校园登录和当前账号可访问的课程。先确认教学班，再按日期和当天完整节次定位。跨班比较要核对实际讲授主题。没有官方字幕时，可以按投屏定位候选时间，再用短录音核实。保留采样时刻和来源，区分画面、口述与推断。
+
+从源码使用时，先配置校园会话并运行 `uv sync --extra media`。以下为虚构的 JSON 请求，每次将一行通过标准输入交给 `uv run --extra media seudaily-tool`。将示例值替换为前一步的实际结果。
+
+```jsonl
+{"action":"search-courses","payload":{"query":"示例课程"}}
+{"action":"list-course-sessions","payload":{"courseName":"示例课程","teacherName":"示例教师"}}
+{"action":"find-course-session","payload":{"courseName":"示例课程","teacherName":"示例教师","courseDate":"2030-01-01","weeklyPeriods":[1,2]}}
+{"action":"capture-course-session","payload":{"courseName":"示例课程","teacherName":"示例教师","courseDate":"2030-01-01","weeklyPeriods":[1,2],"needSubtitle":true,"needPpt":true,"keepMedia":false}}
+{"action":"capture-course-audio","payload":{"courseId":42,"startSec":120,"durationSec":30}}
+```
+
+音频使用定位结果中 `session.lessons` 对应节次的 `courseId`，不要传教学班的 `teclId`。每节从零秒起算，单次时长为 1 到 300 整秒。优先使用投屏的音轨，无音轨时尝试其他视角。结果保存在 `exports/audio/`，格式为 16 kHz 单声道 WAV，接近结尾时以返回的 `durationSec` 为准。工具不转写也不上传录音。核对完毕只清理本次生成且无需保留的文件，勿提交课程内容、签名地址或登录信息。
+
+### 课件抽帧与时间定位
+
+按课次提取 PPT 时，优先使用学校提供的 PDF。没有官方切片时，程序优先选择投屏视频（第 5 路），每 10 秒采样一次，通过 HTTP Range 读取 MP4 索引和解码需要的片段。仅提取 PPT 时不会保存整段视频。服务器不支持分片时，程序会停止抽帧。实际流量取决于采样间隔、码率和关键帧间距。
+
+OpenCV 跳过黑屏，并将采样帧与上一张保留的图片比较。课次提取默认保留变化面积超过 1% 的画面。短暂出现的页面或细小改动可能漏掉。
+
+本地生成的 PDF 可从书签跳转到各页。每页的 `/SEUVideoTimeMs` 是该帧相对视频开始的毫秒数，表示采样时刻，翻页可能发生得更早。按课次提取时还会写入 `/SEUCourseId`，后续可用它重新获取播放地址。PDF 不保存签名链接。已存在的 PDF 和学校原版 PDF 保持原样。
+
+### 对齐投屏文字与官方字幕
+
+获取官方字幕时，除原来的 TXT 外，还会保存 `*_transcript.json`。其中 `startMs`、`endMs` 是官方字幕的起止毫秒数。再次请求旧字幕时可以补齐时间信息，已编辑的 TXT 会保留。
+
+在装有 Swift 的 macOS 上，按课次提取带时间戳的投屏 PDF 时，程序通过本机 Vision 识别中英文，保存 `*_alignment.json`。每页从采样时间延续到下一页，最后一页的结束时间为空。跨页字幕只归到重叠时间最长的一页，重叠相同时取较早页。没有可用时间的字幕放在 `unmatched`。时间匹配不能保证字幕讲述的内容与当前画面一致，公式和图表需核对原图。
+
+没有官方字幕时可以先单独提取 PPT。稍后重新请求官方字幕时，程序复用已有的页面文字，更新对齐结果。此步骤不需要 ASR。学校直接导出的无时间戳 PDF 暂不参与对齐。
+
 ## 从源码开发
 
 ```bash

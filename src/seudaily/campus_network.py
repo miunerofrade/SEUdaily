@@ -16,7 +16,7 @@ CAMPUS_ACTIONS = frozenset({
     "authorize", "authorize-schedule", "get-schedule", "get-training-plan",
     "search-training-plans", "analyze-training-plan", "list-courses", "search-courses",
     "list-course-sessions", "find-course-session", "capture-course-session",
-    "capture-course-sessions", "list-dates", "capture-course", "run-focus-cycle",
+    "capture-course-audio", "capture-course-sessions", "list-dates", "capture-course", "run-focus-cycle",
     "run-course-focus-queue",
 })
 _URL = re.compile(r'https?://[^\s<>"\']+', re.I)

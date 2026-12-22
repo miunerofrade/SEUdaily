@@ -20,7 +20,7 @@ _modules = {
     "documents": ("pypdfium2", "docx", "openpyxl", "pptx"),
     "summary": ("openai",),
     "asr": ("dashscope",),
-    "media": ("cv2", "numpy", "img2pdf"),
+    "media": ("cv2", "numpy", "img2pdf", "av", "pikepdf"),
 }
 _labels = {"knowledge": "知识库分块与索引", "browser": "Playwright 浏览器驱动", "documents": "文档解析", "summary": "课程摘要", "asr": "云端转写", "media": "视频幻灯片处理"}
 

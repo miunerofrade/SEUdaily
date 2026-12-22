@@ -65,6 +65,9 @@ jobs:
         run: node scripts/test-node.mjs
       - name: Python regression
         run: uv run --group test --extra knowledge pytest -q
+      - name: Exercise media decoding with synthetic MP4 fixtures
+        if: runner.os == 'Linux' && matrix.runtime.python == '3.12'
+        run: uv run --frozen --group test --extra media pytest -q tests/test_remote_frames.py tests/test_course_audio.py tests/test_slide_alignment.py
       - name: Build fixed terminal/browser fixtures
         run: node scripts/build-fixtures.mjs
       - name: POSIX terminal input, cancellation and exit

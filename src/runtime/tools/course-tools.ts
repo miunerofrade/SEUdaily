@@ -254,6 +254,19 @@ export const resolveCourseTool = createTool({
   },
 });
 
+export const captureCourseAudioTool = createTool({
+  ...pythonToolOutput,
+  id: "capture-course-audio",
+  description: "截取已定位课次的一段本地 WAV。courseId 来自 session.lessons，起点相对该节回放，单位为秒。只在需要核对录音或导出音频时使用。",
+  inputSchema: z.object({
+    courseId: z.number().int().positive(),
+    startSec: z.number().int().nonnegative(),
+    durationSec: z.number().int().min(1).max(300),
+  }),
+  execute: async (input, options) =>
+    runAuthAwareTool("course", "course-materials", "capture-course-audio", input, options),
+});
+
 export const captureCourseMaterialsTool = createTool({
   ...pythonToolOutput,
   id: "capture-course-materials",

@@ -6,6 +6,7 @@ import { isFullAccessExtraEnabled, isUnapprovedAccessEnabled } from "../permissi
 import { getPlaywrightBrowserTools, isBrowserApprovalRequired } from "./browser-tools.js";
 import {
   auditTrainingPlanTool,
+  captureCourseAudioTool,
   captureCourseMaterialsTool,
   getScheduleTool,
   proposeLocalActionTool,
@@ -29,6 +30,7 @@ const staticCapabilities: Capability[] = [
   { namespace: "schedule", tool: getScheduleTool, aliases: ["课表", "schedule", "timetable", "上课"] },
   { namespace: "local-actions", tool: proposeLocalActionTool, aliases: ["修改课表", "移动课程", "创建关注", "focus", "edit schedule"] },
   { namespace: "course-materials", tool: resolveCourseTool, aliases: ["课程", "课次", "回放", "course", "session"] },
+  { namespace: "course-materials", tool: captureCourseAudioTool, aliases: ["音频", "录音", "片段", "audio"] },
   { namespace: "course-materials", tool: captureCourseMaterialsTool, aliases: ["字幕", "视频", "幻灯片", "ppt", "subtitle", "capture"] },
   { namespace: "notices", tool: queryCampusNoticesTool, aliases: ["通知", "计软智", "notice", ...noticeSourceIds.flatMap(id => [id, noticeSources[id].name])] },
   { namespace: "notices", tool: readCampusNoticeTool, aliases: ["通知正文", "通知附件", "article", "notice detail"] },

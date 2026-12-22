@@ -184,6 +184,7 @@ def _dispatch(request: dict[str, Any]) -> dict[str, Any]:
                 "search-courses",
                 "list-course-sessions",
                 "find-course-session",
+                "capture-course-audio",
                 "capture-course-session",
                 "capture-course-sessions",
                 "transcribe-local",
@@ -364,6 +365,10 @@ def _dispatch(request: dict[str, Any]) -> dict[str, Any]:
             weekly_periods=target["weeklyPeriods"],
             course_date=target.get("courseDate"),
             semester=target.get("semester"),
+        )
+    if action == "capture-course-audio":
+        return _course_service(payload).capture_course_audio(
+            payload["courseId"], payload["startSec"], payload["durationSec"]
         )
     if action == "capture-course-session":
         target = _resolve_course_target(payload, payload.get("target", payload))

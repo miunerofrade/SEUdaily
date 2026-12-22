@@ -1,0 +1,4 @@
+interface:
+  display_name: "云课堂录音片段"
+  short_description: "按指定节次和起止时间截取本地音频，核实缺失字幕的口头说明"
+  default_prompt: "用 $course-audio 截取指定课次的短录音用于核对讲解。"

@@ -39,3 +39,18 @@ test('read-skill appends its body without rewriting the system prefix and surviv
  assert.equal(requests[2].find(message=>message.role==='tool').content,loaded.content);
  assert.deepEqual((await store.getRun(context.runToken)).context.skills,['training-plan-audit']);
 });
+
+test('course skills are selectable and the audio capability validates bounded windows', async () => {
+ const {searchCapabilitiesTool, invokeCapabilityTool} = await import('../src/runtime/tools/tool-broker.ts');
+ for (const name of ['course-lookup', 'course-slides', 'course-audio']) {
+  const selected = await skillCatalog.instructions([name], []);
+  assert.ok(selected.content.includes(await skillCatalog.read(name)));
+ }
+ const namespace = 'course-materials';
+ const name = 'capture-course-audio';
+ const {results} = await searchCapabilitiesTool.execute({query:'录音', namespace});
+ assert.equal(results[0].name, name);
+ await assert.rejects(invokeCapabilityTool.execute({
+  name, namespace, arguments: {courseId:42, startSec:0, durationSec:301}
+ }), /durationSec/);
+});

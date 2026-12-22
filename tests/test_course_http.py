@@ -180,3 +180,45 @@ def test_explicit_manual_login_waits_for_app_and_saves_final_cookies(monkeypatch
     # Windows chmod controls read-only status, not POSIX owner/group permissions.
     if os.name != 'nt':
         assert service.cookie_file.stat().st_mode & 0o777 == 0o600
+
+
+def test_slides_sample_screen_without_downloading_media(tmp_path, monkeypatch):
+    import sys
+    from types import SimpleNamespace
+
+    api, worker = fake_api(), MagicMock()
+    api.get.return_value = {"data": None}
+    screen = "https://media.seu.edu.cn/screen.mp4?auth_key=private"
+    api.play.return_value["courseVodViewList"].append({"viewNum": 5, "url": screen})
+    extractor = MagicMock()
+    monkeypatch.setitem(sys.modules, "seudaily.ppt", SimpleNamespace(PPTExtractor=extractor))
+    status, logs = run_capture(api, tmp_path, worker, need_ppt=True, need_subtitle=False)
+    worker.extract_media.assert_not_called()
+    assert extractor.call_args.args[0] == screen
+    assert extractor.call_args.kwargs["course_id"] == 100
+    assert status[0]["slidesSource"] == "frames"
+    assert screen not in str(logs)
+
+
+def test_backfill_timecodes_realigns_without_overwriting_edits(tmp_path, monkeypatch):
+    from seudaily import slide_alignment
+    api = fake_api()
+    api.subtitle.return_value = {"data": {"afterAssemblyList": [{"bg": 0, "ed": 55, "res": "官方"}]}}
+    folder = tmp_path / "subtitle/测试课程/20260302-测试教师"
+    folder.mkdir(parents=True)
+    text = folder / "20260302-3_transcript.txt"
+    text.write_text("修改稿")
+    media = tmp_path / "media/测试课程/20260302-测试教师"
+    media.mkdir(parents=True)
+    (media / "20260302-3_PPT.pdf").write_bytes(b"pdf")
+    dest = media / "20260302-3_alignment.json"
+    dest.write_text("{}")
+    import os
+    os.utime(dest, (1, 1))
+    build = MagicMock(return_value={"pages": []})
+    monkeypatch.setattr(slide_alignment, "build_alignment", build)
+    status, _ = run_capture(api, tmp_path)
+    assert status[0]["alignmentAvailable"]
+    assert text.read_text() == "修改稿"
+    assert '"endMs": 55' in text.with_suffix(".json").read_text()
+    build.assert_called_once()

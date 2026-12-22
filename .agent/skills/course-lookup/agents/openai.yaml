@@ -1,0 +1,4 @@
+interface:
+  display_name: "云课堂课次定位"
+  short_description: "从课表或教师检索教学班，核对日期、连堂节次及可用回放"
+  default_prompt: "用 $course-lookup 定位我指定日期的课次并列出可用节次。"

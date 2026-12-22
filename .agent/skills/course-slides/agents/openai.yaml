@@ -1,0 +1,4 @@
+interface:
+  display_name: "云课堂课件与字幕"
+  short_description: "提取投屏和官方字幕，按页面时间核对讲解并对比不同班级"
+  default_prompt: "用 $course-slides 提取指定课次的课件并对齐官方字幕。"
